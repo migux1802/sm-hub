@@ -1,0 +1,343 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+
+local COR_PRINCIPAL = Color3.fromRGB(165, 0, 0)
+local COR_ESCURA = Color3.fromRGB(95, 0, 0)
+local COR_OSSO = Color3.fromRGB(235, 230, 215)
+local COR_ROSA = Color3.fromRGB(220, 125, 140)
+local SOM_IMPACTO = "rbxassetid://9118302120"
+
+-- 1. Ragdoll com membros soltos e impacto físico
+local function ativarRagdoll(character)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.PlatformStand = true
+	end
+
+	for _, joint in ipairs(character:GetDescendants()) do
+		if joint:IsA("Motor6D") and joint.Part0 and joint.Part1 then
+			local att0 = Instance.new("Attachment")
+			local att1 = Instance.new("Attachment")
+			att0.CFrame = joint.C0
+			att1.CFrame = joint.C1
+			att0.Parent = joint.Part0
+			att1.Parent = joint.Part1
+
+			local socket = Instance.new("BallSocketConstraint")
+			socket.Attachment0 = att0
+			socket.Attachment1 = att1
+			socket.LimitsEnabled = true
+			socket.TwistLimitsEnabled = true
+			socket.UpperAngle = 75
+			socket.Parent = joint.Part0
+
+			joint:Destroy()
+		end
+	end
+
+	for _, part in ipairs(character:GetDescendants()) do
+		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+			part.CanCollide = true
+			part.AssemblyLinearVelocity = Vector3.new(
+				math.random(-30, 30),
+				math.random(15, 35),
+				math.random(-30, 30)
+			)
+		end
+	end
+end
+
+-- Helper 1: Osso estilizado (cilindro + duas pontas)
+local function criarOssoEstilizado(posicao, pasta)
+	local osso = Instance.new("Part")
+	osso.Shape = Enum.PartType.Cylinder
+	osso.Size = Vector3.new(1.8, 0.35, 0.35)
+	osso.Color = COR_OSSO
+	osso.Material = Enum.Material.SmoothPlastic
+	osso.Position = posicao
+	osso.CanCollide = true
+	osso.Parent = pasta
+
+	for _, lado in ipairs({-0.85, 0.85}) do
+		local ponta = Instance.new("Part")
+		ponta.Shape = Enum.PartType.Ball
+		ponta.Size = Vector3.new(0.55, 0.55, 0.55)
+		ponta.Color = COR_OSSO
+		ponta.Material = Enum.Material.SmoothPlastic
+		ponta.CFrame = osso.CFrame * CFrame.new(lado, 0, 0)
+		ponta.CanCollide = false
+		ponta.Parent = osso
+
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = osso
+		weld.Part1 = ponta
+		weld.Parent = osso
+	end
+
+	return osso
+end
+
+-- Helper 2: Peça dupla cartunesca (dois hemisférios geométricos soldados)
+local function criarPecaDuplaCartunesca(posicao, pasta)
+	local base = Instance.new("Part")
+	base.Shape = Enum.PartType.Ball
+	base.Size = Vector3.new(1.1, 0.9, 1.3)
+	base.Color = COR_ROSA
+	base.Material = Enum.Material.SmoothPlastic
+	base.Position = posicao
+	base.CanCollide = true
+	base.Parent = pasta
+
+	local hemisferio = Instance.new("Part")
+	hemisferio.Shape = Enum.PartType.Ball
+	hemisferio.Size = Vector3.new(1.1, 0.9, 1.3)
+	hemisferio.Color = Color3.fromRGB(205, 110, 125)
+	hemisferio.Material = Enum.Material.SmoothPlastic
+	hemisferio.CFrame = base.CFrame * CFrame.new(0.45, 0, 0)
+	hemisferio.CanCollide = false
+	hemisferio.Parent = base
+
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = base
+	weld.Part1 = hemisferio
+	weld.Parent = base
+
+	return base
+end
+
+-- Helper 3: Bloco geométrico pulsante (estilo arcade)
+local function criarBlocoPulsante(posicao, pasta)
+	local bloco = Instance.new("Part")
+	bloco.Shape = Enum.PartType.Ball
+	bloco.Size = Vector3.new(0.85, 1.0, 0.85)
+	bloco.Color = Color3.fromRGB(185, 25, 35)
+	bloco.Material = Enum.Material.SmoothPlastic
+	bloco.Position = posicao
+	bloco.CanCollide = true
+	bloco.Parent = pasta
+
+	-- Efeito visual de pulsar enquanto está no chão
+	local tween = TweenService:Create(
+		bloco,
+		TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{Size = Vector3.new(1.05, 1.2, 1.05)}
+	)
+	tween:Play()
+
+	return bloco
+end
+
+-- Helper 4: Cordão articulado de 5 segmentos com RopeConstraint
+local function criarCordaoArticulado(posicao, pasta)
+	local segmentoAnterior = nil
+
+	for s = 1, 5 do
+		local seg = Instance.new("Part")
+		seg.Shape = Enum.PartType.Ball
+		seg.Size = Vector3.new(0.45, 0.45, 0.45)
+		seg.Color = (s % 2 == 0) and COR_PRINCIPAL or Color3.fromRGB(205, 65, 65)
+		seg.Material = Enum.Material.SmoothPlastic
+		seg.Position = posicao + Vector3.new(0, s * 0.3, 0)
+		seg.CanCollide = true
+		seg.Parent = pasta
+
+		if segmentoAnterior then
+			local a0 = Instance.new("Attachment", segmentoAnterior)
+			local a1 = Instance.new("Attachment", seg)
+
+			local corda = Instance.new("RopeConstraint")
+			corda.Attachment0 = a0
+			corda.Attachment1 = a1
+			corda.Length = 0.65
+			corda.Visible = true
+			corda.Color = BrickColor.new("Crimson")
+			corda.Thickness = 0.22
+			corda.Parent = seg
+		else
+			local angulo = math.rad(math.random(0, 360))
+			seg.AssemblyLinearVelocity = Vector3.new(
+				math.cos(angulo) * math.random(20, 45),
+				math.random(35, 65),
+				math.sin(angulo) * math.random(20, 45)
+			)
+		end
+
+		segmentoAnterior = seg
+	end
+end
+
+-- 2. Função principal do efeito completo
+local function criarExplosaoCompleta(posicaoOrigem, character)
+	local root = character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Torso") or character:FindFirstChild("UpperTorso")
+
+	local som = Instance.new("Sound")
+	som.SoundId = SOM_IMPACTO
+	som.Volume = 3
+	som.Parent = workspace
+	som:Play()
+	Debris:AddItem(som, 6)
+
+	local pastaEfeitos = Instance.new("Folder")
+	pastaEfeitos.Name = "EfeitoMorteCompleto"
+	pastaEfeitos.Parent = workspace
+	Debris:AddItem(pastaEfeitos, 15)
+
+	-- Partículas densas + jato contínuo
+	if root then
+		local explosao = Instance.new("ParticleEmitter")
+		explosao.Color = ColorSequence.new(COR_PRINCIPAL, COR_ESCURA)
+		explosao.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1.8),
+			NumberSequenceKeypoint.new(1, 0.2)
+		})
+		explosao.Lifetime = NumberRange.new(0.6, 1.3)
+		explosao.Speed = NumberRange.new(18, 40)
+		explosao.SpreadAngle = Vector2.new(180, 180)
+		explosao.Acceleration = Vector3.new(0, -55, 0)
+		explosao.Parent = root
+		explosao:Emit(90)
+
+		local jato = Instance.new("ParticleEmitter")
+		jato.Color = ColorSequence.new(COR_PRINCIPAL)
+		jato.Size = NumberSequence.new(0.9, 0.1)
+		jato.Lifetime = NumberRange.new(0.5, 1.0)
+		jato.Speed = NumberRange.new(8, 22)
+		jato.SpreadAngle = Vector2.new(90, 90)
+		jato.Acceleration = Vector3.new(0, -45, 0)
+		jato.Rate = 65
+		jato.Parent = root
+		task.delay(3, function()
+			if jato then jato.Enabled = false end
+		end)
+	end
+
+	-- Arremessa a peça dupla cartunesca (da altura da cabeça)
+	local pecaTopo = criarPecaDuplaCartunesca(posicaoOrigem + Vector3.new(0, 2.5, 0), pastaEfeitos)
+	pecaTopo.AssemblyLinearVelocity = Vector3.new(math.random(-25, 25), math.random(40, 65), math.random(-25, 25))
+	pecaTopo.AssemblyAngularVelocity = Vector3.new(math.random(-20, 20), math.random(-20, 20), math.random(-20, 20))
+
+	-- Arremessa 3 blocos pulsantes estilizados
+	for i = 1, 3 do
+		local bloco = criarBlocoPulsante(posicaoOrigem + Vector3.new(math.random(-1, 1), 1, math.random(-1, 1)), pastaEfeitos)
+		local angulo = math.rad(math.random(0, 360))
+		bloco.AssemblyLinearVelocity = Vector3.new(
+			math.cos(angulo) * math.random(15, 35),
+			math.random(25, 50),
+			math.sin(angulo) * math.random(15, 35)
+		)
+	end
+
+	-- Arremessa 8 ossos estilizados
+	for i = 1, 8 do
+		local osso = criarOssoEstilizado(posicaoOrigem + Vector3.new(math.random(-2, 2), 1, math.random(-2, 2)), pastaEfeitos)
+		local angulo = math.rad(math.random(0, 360))
+		osso.AssemblyLinearVelocity = Vector3.new(
+			math.cos(angulo) * math.random(18, 45),
+			math.random(30, 60),
+			math.sin(angulo) * math.random(18, 45)
+		)
+		osso.AssemblyAngularVelocity = Vector3.new(math.random(-25, 25), math.random(-25, 25), math.random(-25, 25))
+	end
+
+	-- Arremessa 6 cordões articulados
+	for i = 1, 6 do
+		criarCordaoArticulado(posicaoOrigem + Vector3.new(math.random(-1, 1), 1, math.random(-1, 1)), pastaEfeitos)
+	end
+
+	-- Fragmentos com rastros no ar e manchas no chão (via Raycast)
+	local rayParams = RaycastParams.new()
+	rayParams.FilterDescendantsInstances = {character, pastaEfeitos}
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+	for i = 1, 25 do
+		local pedaco = Instance.new("Part")
+		local tamPedaco = math.random(5, 10) / 10
+		pedaco.Size = Vector3.new(tamPedaco, tamPedaco, tamPedaco)
+		pedaco.Color = (i % 2 == 0) and COR_PRINCIPAL or COR_ESCURA
+		pedaco.Material = Enum.Material.SmoothPlastic
+		pedaco.Position = posicaoOrigem + Vector3.new(math.random(-2, 2), math.random(0, 3), math.random(-2, 2))
+		pedaco.CanCollide = false
+		pedaco.Parent = pastaEfeitos
+
+		local att0 = Instance.new("Attachment", pedaco)
+		att0.Position = Vector3.new(0, 0.5, 0)
+		local att1 = Instance.new("Attachment", pedaco)
+		att1.Position = Vector3.new(0, -0.5, 0)
+
+		local trail = Instance.new("Trail")
+		trail.Attachment0 = att0
+		trail.Attachment1 = att1
+		trail.Color = ColorSequence.new(COR_PRINCIPAL, COR_ESCURA)
+		trail.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.7, 0.2),
+			NumberSequenceKeypoint.new(1, 1)
+		})
+		trail.Lifetime = 0.65
+		trail.MinLength = 0.05
+		trail.FaceCamera = true
+		trail.Parent = pedaco
+
+		local angulo = math.rad(math.random(0, 360))
+		pedaco.AssemblyLinearVelocity = Vector3.new(
+			math.cos(angulo) * math.random(15, 55),
+			math.random(30, 70),
+			math.sin(angulo) * math.random(15, 55)
+		)
+
+		task.spawn(function()
+			task.wait(0.15)
+			while pedaco and pedaco.Parent do
+				local resultado = workspace:Raycast(pedaco.Position, Vector3.new(0, -1.5, 0), rayParams)
+				if resultado then
+					pedaco.Anchored = true
+					pedaco.Position = resultado.Position + Vector3.new(0, 0.2, 0)
+
+					for j = 1, 2 do
+						local marca = Instance.new("Part")
+						marca.Shape = Enum.PartType.Cylinder
+						marca.Orientation = Vector3.new(0, 0, 90)
+						marca.Size = Vector3.new(0.05, 0.8, 0.8)
+						marca.Position = resultado.Position + Vector3.new(math.random(-15, 15)/10, 0.02 + (j * 0.005), math.random(-15, 15)/10)
+						marca.Anchored = true
+						marca.CanCollide = false
+marca.Color = (j == 1) and COR_PRINCIPAL or COR_ESCURA
+marca.Material = Enum.Material.SmoothPlastic
+marca.Parent = pastaEfeitos
+local tamFinal = math.random(35, 80) / 10
+TweenService:Create(marca, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+Size = Vector3.new(0.05, tamFinal, tamFinal)
+}):Play()
+end
+break
+end
+task.wait(0.04)
+end
+end)
+end
+end
+-- 3. Conecta aos jogadores
+local function configurarPersonagem(character)
+local humanoid = character:WaitForChild("Humanoid")
+humanoid.BreakJointsOnDeath = false
+humanoid.Died:Connect(function()
+local root = character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Torso") or character:FindFirstChild("UpperTorso")
+if root then
+root.AssemblyLinearVelocity = -root.CFrame.LookVector * 35 + Vector3.new(0, 22, 0)
+root.AssemblyAngularVelocity = Vector3.new(math.random(-15, 15), math.random(-15, 15), math.random(-15, 15))
+criarExplosaoCompleta(root.Position, character)
+end
+ativarRagdoll(character)
+end)
+end
+local function configurarJogador(player)
+if player.Character then
+configurarPersonagem(player.Character)
+end
+player.CharacterAdded:Connect(configurarPersonagem)
+end
+for _, p in ipairs(Players:GetPlayers()) do
+configurarJogador(p)
+end
+Players.PlayerAdded:Connect(configurarJogador)
