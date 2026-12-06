@@ -1,0 +1,225 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local Debris = game:GetService("Debris")
+
+local player = Players.LocalPlayer
+local cam = workspace.CurrentCamera
+local S = 3.0 -- Escala gigante (3.0x)
+
+local function part(parent, size, color, mat, shape)
+	local p = Instance.new("Part")
+	p.Size = size
+	p.Color = color
+	p.Material = mat or Enum.Material.Metal
+	if shape then p.Shape = shape end
+	p.CanCollide = false
+	p.CanQuery = false
+	p.Massless = true
+	p.Parent = parent
+	return p
+end
+
+local function weld(p0, p1, c0)
+	local w = Instance.new("Weld")
+	w.Part0, w.Part1, w.C0, w.Parent = p0, p1, c0, p0
+end
+
+local function giveMinigun()
+	local bp = player:WaitForChild("Backpack")
+	if bp:FindFirstChild("MinigunGigante") then bp.MinigunGigante:Destroy() end
+
+	local tool = Instance.new("Tool")
+	tool.Name = "MinigunGigante"
+	tool.CanBeDropped = false
+	tool.Grip = CFrame.new(0, -0.3 * S, 0.4 * S)
+
+	-- Empunhadura (Handle) e Corpo Traseiro
+	local handle = part(tool, Vector3.new(0.45, 1.3, 0.55) * S, Color3.fromRGB(25, 25, 28))
+	handle.Name = "Handle"
+
+	local body = part(tool, Vector3.new(1.8, 1.15, 1.15) * S, Color3.fromRGB(20, 20, 24), nil, Enum.PartType.Cylinder)
+	weld(handle, body, CFrame.new(0, 0.8 * S, -0.6 * S) * CFrame.Angles(0, math.rad(90), 0))
+
+	-- Anéis traseiros, Tambor inferior, Alça superior e Luz Neon vermelha
+	for i = -1, 1, 2 do
+		weld(body, part(tool, Vector3.new(0.22, 1.25, 1.25) * S, Color3.fromRGB(12, 12, 15), nil, Enum.PartType.Cylinder), CFrame.new(i * 0.6 * S, 0, 0))
+		weld(handle, part(tool, Vector3.new(0.22, 0.45, 0.22) * S, Color3.fromRGB(18, 18, 20)), CFrame.new(0, 1.55 * S, (-0.7 + i * 0.55) * S))
+	end
+	weld(handle, part(tool, Vector3.new(1.1, 1.35, 1.35) * S, Color3.fromRGB(30, 32, 30), nil, Enum.PartType.Cylinder), CFrame.new(-0.55 * S, 0.15 * S, -0.8 * S) * CFrame.Angles(0, 0, math.rad(90)))
+	weld(handle, part(tool, Vector3.new(0.22, 0.2, 1.4) * S, Color3.fromRGB(18, 18, 20)), CFrame.new(0, 1.8 * S, -0.7 * S))
+	weld(handle, part(tool, Vector3.new(0.32, 0.2, 0.32) * S, Color3.fromRGB(255, 20, 20), Enum.Material.Neon), CFrame.new(0, 1.42 * S, 0.05 * S))
+
+	-- Base giratória dos 6 canos (Motor6D)
+	local hub = part(tool, Vector3.new(0.35, 0.9, 0.9) * S, Color3.fromRGB(15, 15, 18), nil, Enum.PartType.Cylinder)
+	local motor = Instance.new("Motor6D")
+	motor.Part0, motor.Part1, motor.Parent = handle, hub, handle
+	motor.C0 = CFrame.new(0, 0.8 * S, -1.6 * S)
+
+	local bLen = 3.4 * S
+	for i = 1, 6 do
+		local a = (i - 1) * (math.pi / 3)
+		local b = part(tool, Vector3.new(bLen, 0.22 * S, 0.22 * S), Color3.fromRGB(22, 22, 26), nil, Enum.PartType.Cylinder)
+		weld(hub, b, CFrame.new(math.cos(a) * 0.34 * S, math.sin(a) * 0.34 * S, -bLen / 2) * CFrame.Angles(0, math.rad(90), 0))
+	end
+	for _, m in ipairs({0.25, 0.62, 0.94}) do
+		weld(hub, part(tool, Vector3.new(0.22 * S, 0.96 * S, 0.96 * S), Color3.fromRGB(15, 15, 18), nil, Enum.PartType.Cylinder), CFrame.new(0, 0, -bLen * m) * CFrame.Angles(0, math.rad(90), 0))
+	end
+
+	-- Bico (Fumaça Densa + Luz) e Janela de Ejeção
+	local muzzle = part(tool, Vector3.new(0.2, 0.2, 0.2), Color3.new())
+	muzzle.Transparency = 1
+	weld(handle, muzzle, CFrame.new(0, 0.8 * S, -(1.6 * S + bLen + 0.2)))
+
+	local eject = part(tool, Vector3.new(0.2, 0.2, 0.2), Color3.new())
+	eject.Transparency = 1
+	weld(handle, eject, CFrame.new(0.6 * S, 0.8 * S, -0.7 * S))
+
+	-- Fumaça real bem volumosa e duradoura
+	local smoke = Instance.new("ParticleEmitter", muzzle)
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(190, 190, 190), Color3.fromRGB(70, 70, 70))
+	smoke.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.2),
+		NumberSequenceKeypoint.new(0.5, 0.45),
+		NumberSequenceKeypoint.new(1, 1)
+	})
+	smoke.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 2.2),
+		NumberSequenceKeypoint.new(0.4, 4.5),
+		NumberSequenceKeypoint.new(1, 7.5)
+	})
+	smoke.Lifetime = NumberRange.new(1.8, 3.0)
+	smoke.Speed = NumberRange.new(10, 24)
+	smoke.Drag = 2.2
+	smoke.SpreadAngle = Vector2.new(38, 38)
+	smoke.RotSpeed = NumberRange.new(-80, 80)
+	smoke.Rotation = NumberRange.new(0, 360)
+	smoke.Rate = 0
+	smoke.Enabled = false
+
+	-- Flash de luz no bico (Forte, mas sem estourar a tela)
+	local flash = Instance.new("PointLight", muzzle)
+	flash.Color, flash.Brightness, flash.Range = Color3.fromRGB(255, 175, 40), 0, 16
+
+	local sfx = Instance.new("Sound", muzzle)
+	sfx.SoundId, sfx.Volume, sfx.PlaybackSpeed = "rbxassetid://168143115", 1.2, 0.85
+
+	-- Controle Mobile (ignora analógico de andar, botão de pular e inventário)
+	local equipped, firing, touchObj, angle, lastShot = false, false, nil, 0, 0
+	local touchPos = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
+
+	local function isTouchOnControls(pos)
+		local vp = cam.ViewportSize
+		if pos.X < vp.X * 0.36 and pos.Y > vp.Y * 0.42 then
+			return true
+		end
+		local pGui = player:FindFirstChild("PlayerGui")
+		if pGui then
+			for _, gui in ipairs(pGui:GetGuiObjectsAtPosition(pos.X, pos.Y)) do
+				if gui.Visible and gui.BackgroundTransparency < 1 then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	tool.Equipped:Connect(function() equipped = true end)
+	tool.Unequipped:Connect(function() equipped, firing, touchObj, flash.Brightness = false, false, nil, 0 end)
+
+	local c1 = UIS.InputBegan:Connect(function(inp, gp)
+		if not equipped or gp or firing then return end
+		if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
+			local pos = Vector2.new(inp.Position.X, inp.Position.Y)
+			if isTouchOnControls(pos) then return end
+			firing, touchObj, touchPos = true, inp, pos
+		end
+	end)
+
+	local c2 = UIS.InputChanged:Connect(function(inp)
+		if equipped and firing and (inp == touchObj or inp.UserInputType == Enum.UserInputType.MouseMovement) then
+			touchPos = Vector2.new(inp.Position.X, inp.Position.Y)
+		end
+	end)
+
+	local c3 = UIS.InputEnded:Connect(function(inp)
+		if inp == touchObj or inp.UserInputType == Enum.UserInputType.MouseButton1 then
+			firing, touchObj, flash.Brightness = false, nil, 0
+		end
+	end)
+
+	local c4 = RunService.RenderStepped:Connect(function(dt)
+		if not tool.Parent then c1:Disconnect() c2:Disconnect() c3:Disconnect() c4:Disconnect() return end
+		if not (equipped and firing) then return end
+
+		angle = (angle + 28 * dt) % (math.pi * 2)
+		motor.C1 = CFrame.Angles(0, 0, angle)
+
+		if tick() - lastShot < 0.065 then return end
+		lastShot = tick()
+
+		-- Direção do dedo no mundo 3D
+		local ray = cam:ViewportPointToRay(touchPos.X, touchPos.Y)
+		local params = RaycastParams.new()
+		params.FilterDescendantsInstances = {player.Character, tool}
+		local hit = workspace:Raycast(ray.Origin, ray.Direction * 600, params)
+		local target = hit and hit.Position or (ray.Origin + ray.Direction * 600)
+		local mPos = muzzle.Position
+		local hit2 = workspace:Raycast(mPos, (target - mPos).Unit * 600, params)
+		local endPos = hit2 and hit2.Position or target
+
+		-- Tracer grosso (1.0 stud) Neon + Luz equilibrada
+		local dist = (endPos - mPos).Magnitude
+		local tr = Instance.new("Part", workspace)
+		tr.Anchored, tr.CanCollide, tr.CanQuery = true, false, false
+		tr.Material, tr.Color = Enum.Material.Neon, Color3.fromRGB(255, 185, 30)
+		tr.Size = Vector3.new(1.0, 1.0, dist)
+		tr.CFrame = CFrame.lookAt(mPos, endPos) * CFrame.new(0, 0, -dist / 2)
+		local tl = Instance.new("PointLight", tr)
+		tl.Color, tl.Brightness, tl.Range = Color3.fromRGB(255, 165, 20), 2.2, 13
+		Debris:AddItem(tr, 0.06)
+
+		-- Ejeção múltipla (3 cápsulas por disparo) voando bem forte
+		for i = 1, 3 do
+			local sh = Instance.new("Part", workspace)
+			sh.Shape, sh.Size = Enum.PartType.Cylinder, Vector3.new(2.2, 0.68, 0.68)
+			sh.Color, sh.Material, sh.Reflectance = Color3.fromRGB(225, 175, 45), Enum.Material.Metal, 0.3
+			sh.CFrame = eject.CFrame * CFrame.new(math.random(-5, 5) * 0.1, math.random(-5, 5) * 0.1, math.random(-8, 8) * 0.1)
+
+			local sideForce = eject.CFrame.RightVector * math.random(38, 54)
+			local upForce = Vector3.new(0, math.random(22, 32), 0)
+			local backForce = -eject.CFrame.LookVector * math.random(-8, 12)
+			sh.AssemblyLinearVelocity = sideForce + upForce + backForce
+			sh.AssemblyAngularVelocity = Vector3.new(math.random(-35, 35), math.random(-35, 35), math.random(-35, 35))
+
+			local bounced = false
+			sh.Touched:Connect(function(p)
+				if not bounced and p.CanCollide and not p:IsDescendantOf(player.Character) then
+					bounced = true
+					local cl = Instance.new("Sound", sh)
+					cl.SoundId, cl.Volume = "rbxassetid://131060242", 0.5
+					cl:Play()
+				end
+			end)
+			Debris:AddItem(sh, 10)
+		end
+
+		-- Bem mais fumaça real (7 partículas por tiro), Flash equilibrado e Som
+		smoke:Emit(7)
+		flash.Brightness = 3.8
+		task.delay(0.03, function() if flash then flash.Brightness = 0 end end)
+		local s = sfx:Clone()
+		s.Parent = muzzle
+		s:Play()
+		Debris:AddItem(s, 1)
+	end)
+
+	tool.Parent = bp
+end
+
+giveMinigun()
+player.CharacterAdded:Connect(function()
+	task.wait(0.2)
+	giveMinigun()
+end)
