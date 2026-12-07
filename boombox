@@ -1,0 +1,185 @@
+local Players, RunService, UIS = game:GetService("Players"), game:GetService("RunService"), game:GetService("UserInputService")
+local player = Players.LocalPlayer
+if not player then return end
+
+local ID_PADRAO = "142376088"
+local GRIP_P = CFrame.new(0, -0.45, 0.35) * CFrame.Angles(0, math.rad(90), 0)
+local COSTAS_P = CFrame.new(0, 0.1, 0.65) * CFrame.Angles(0, math.rad(180), math.rad(-28))
+
+local MODELOS = {
+	{ nome = "1. Neon 80s", mesh = "151777671", tex = "151777637" },
+	{ nome = "2. Gear 3.0", mesh = "192488915", tex = "192488947" },
+	{ nome = "3. Dourada", mesh = "212302951", tex = "212303049" },
+	{ nome = "4. Dual Blaster", mesh = "162023309", tex = "162023363" },
+	{ nome = "5. Dubstep", mesh = "156434014", tex = "156434038" },
+	{ nome = "6. Super Beatbox", mesh = "250339913", tex = "250339945" }
+}
+
+local TEMAS = {
+	{ nome = "Clássico", f = Color3.fromRGB(36, 39, 45), b = Color3.fromRGB(18, 18, 22), bd = Color3.fromRGB(115, 115, 120) },
+	{ nome = "Neon Cyber", f = Color3.fromRGB(16, 20, 38), b = Color3.fromRGB(10, 14, 28), bd = Color3.fromRGB(0, 230, 255) },
+	{ nome = "Ouro Luxo", f = Color3.fromRGB(32, 28, 20), b = Color3.fromRGB(20, 17, 12), bd = Color3.fromRGB(255, 200, 60) },
+	{ nome = "Carmesim", f = Color3.fromRGB(40, 16, 22), b = Color3.fromRGB(24, 10, 14), bd = Color3.fromRGB(255, 75, 100) }
+}
+
+local idsSalvos = { { nome = "Raining Tacos", id = "142376088" }, { nome = "Spooky Scary", id = "1837879082" } }
+local modIdx, temaIdx = 1, 1
+
+local function darBoombox()
+	local bp, pGui = player:WaitForChild("Backpack"), player:WaitForChild("PlayerGui")
+	if bp:FindFirstChild("Boombox") then bp.Boombox:Destroy() end
+	if pGui:FindFirstChild("ClassicBoomboxSuite") then pGui.ClassicBoomboxSuite:Destroy() end
+
+	local regP, regB, regBd = {}, {}, {}
+	local function mkBox(par, pos, sz, txt, ph)
+		local f = Instance.new("Frame", par)
+		f.Size, f.Position, f.BackgroundColor3, f.BorderColor3, f.BorderSizePixel = sz, pos, Color3.fromRGB(10, 10, 12), TEMAS[temaIdx].bd, 1
+		table.insert(regBd, f)
+		local bx = Instance.new("TextBox", f)
+		bx.Size, bx.Position, bx.BackgroundTransparency, bx.TextColor3, bx.PlaceholderColor3 = UDim2.new(1, -6, 1, 0), UDim2.new(0, 3, 0, 0), 1, Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 150)
+		bx.Font, bx.TextSize, bx.Text, bx.PlaceholderText, bx.ClearTextOnFocus = Enum.Font.SourceSansBold, 14, txt, ph, false
+		return bx
+	end
+	local function mkBtn(par, pos, sz, txt, cor)
+		local bt = Instance.new("TextButton", par)
+		bt.Size, bt.Position, bt.BackgroundColor3, bt.BorderColor3, bt.BorderSizePixel = sz, pos, TEMAS[temaIdx].b, TEMAS[temaIdx].bd, 1
+		bt.Text, bt.TextColor3, bt.Font, bt.TextSize = txt, cor or Color3.new(1, 1, 1), Enum.Font.SourceSansBold, 12
+		table.insert(regB, bt)
+		return bt
+	end
+	local function mkLbl(par, pos, sz, txt, cor, al)
+		local lb = Instance.new("TextLabel", par)
+		lb.Size, lb.Position, lb.BackgroundTransparency, lb.Text, lb.TextColor3 = sz, pos, 1, txt, cor or Color3.new(1, 1, 1)
+		lb.Font, lb.TextSize, lb.TextXAlignment = Enum.Font.SourceSansBold, al and 12 or 14, al or Enum.TextXAlignment.Center
+		return lb
+	end
+
+	local mIni = MODELOS[modIdx]
+	local tool = Instance.new("Tool")
+	tool.Name, tool.ToolTip, tool.CanBeDropped, tool.Grip = "Boombox", mIni.nome, false, GRIP_P
+
+	local handle = Instance.new("Part", tool)
+	handle.Name, handle.Size, handle.CanCollide, handle.CanQuery, handle.Massless = "Handle", Vector3.new(2.6, 1.4, 1), false, false, true
+
+	local meshMao = Instance.new("SpecialMesh", handle)
+	meshMao.MeshType, meshMao.MeshId, meshMao.TextureId, meshMao.Scale = Enum.MeshType.FileMesh, "rbxassetid://" .. mIni.mesh, "rbxassetid://" .. mIni.tex, Vector3.new(1, 1, 1)
+
+	local som = Instance.new("Sound", handle)
+	som.Name, som.SoundId, som.Volume, som.PlaybackSpeed, som.Looped, som.RollOffMaxDistance = "BoomboxAudio", "rbxassetid://" .. ID_PADRAO, 1.5, 1, true, 95
+
+	local eq = Instance.new("EqualizerSoundEffect", som)
+	eq.LowGain, eq.MidGain, eq.HighGain, eq.Enabled = 15, 0, -2, false
+	local rev = Instance.new("ReverbSoundEffect", som)
+	rev.DecayTime, rev.Density, rev.WetLevel, rev.Enabled = 2.5, 0.8, -4, false
+	local dist = Instance.new("DistortionSoundEffect", som)
+	dist.Level, dist.Enabled = 0.65, false
+
+	local part = Instance.new("ParticleEmitter", handle)
+	part.Texture, part.Color = "rbxassetid://241594419", ColorSequence.new(Color3.fromRGB(80, 220, 255), Color3.fromRGB(255, 220, 60))
+	part.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 0) })
+	part.Lifetime, part.Speed, part.SpreadAngle, part.Rate, part.Enabled = NumberRange.new(0.8, 1.4), NumberRange.new(3, 6), Vector2.new(45, 45), 6, false
+
+	local modCostas, meshCostas, equipado, visOn, notasOn = nil, nil, false, true, true
+	local function rmCostas() if modCostas then modCostas:Destroy() modCostas, meshCostas = nil, nil end end
+	local function porCostas()
+		rmCostas()
+		local char = player.Character
+		local torso = char and (char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso"))
+		if not torso then return end
+		local m = MODELOS[modIdx]
+		local p = Instance.new("Part", char)
+		p.Name, p.Size, p.CanCollide, p.CanQuery, p.Massless = "BoomboxCostas", Vector3.new(2.6, 1.4, 1), false, false, true
+		local ms = Instance.new("SpecialMesh", p)
+		ms.MeshType, ms.MeshId, ms.TextureId, ms.Scale = Enum.MeshType.FileMesh, "rbxassetid://" .. m.mesh, "rbxassetid://" .. m.tex, Vector3.new(1.05, 1.05, 1.05)
+		local w = Instance.new("Weld", p)
+		w.Part0, w.Part1, w.C0 = torso, p, COSTAS_P
+		meshCostas, som.Parent, part.Parent, modCostas = ms, p, p, p
+	end
+
+	local gui = Instance.new("ScreenGui", pGui)
+	gui.Name, gui.ResetOnSpawn, gui.Enabled = "ClassicBoomboxSuite", false, false
+	local btnAlt = mkBtn(gui, UDim2.new(0.5, -60, 0.03, 0), UDim2.new(0, 120, 0, 24), "Esconder Menu [M]", Color3.fromRGB(230, 230, 230))
+	Instance.new("UICorner", btnAlt).CornerRadius = UDim.new(0, 5)
+	local cont = Instance.new("Frame", gui)
+	cont.Size, cont.Position, cont.BackgroundTransparency = UDim2.new(0, 640, 0, 196), UDim2.new(0.5, -320, 0.5, -98), 1
+	local function altMenu() cont.Visible = not cont.Visible btnAlt.Text = cont.Visible and "Esconder Menu [M]" or "Mostrar Menu [M]" end
+	btnAlt.MouseButton1Click:Connect(altMenu)
+
+	local sc = Instance.new("UIScale", cont)
+	local function ajEsc() local c = workspace.CurrentCamera if c then sc.Scale = c.ViewportSize.X < 670 and ((c.ViewportSize.X - 16) / 640) or 1 end end
+	ajEsc()
+	local cCam = workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(ajEsc)
+
+	local function mkPainel(x, w, tit)
+		local p = Instance.new("Frame", cont)
+		p.Size, p.Position, p.BackgroundColor3, p.BackgroundTransparency, p.BorderSizePixel = UDim2.new(0, w, 1, 0), UDim2.new(0, x, 0, 0), TEMAS[temaIdx].f, 0.08, 0
+		Instance.new("UICorner", p).CornerRadius = UDim.new(0, 8)
+		local st = Instance.new("UIStroke", p)
+		st.Color, st.Thickness = TEMAS[temaIdx].bd, 1.5
+		table.insert(regP, { f = p, s = st })
+		mkLbl(p, UDim2.new(), UDim2.new(1, 0, 0, 22), tit)
+		return p
+	end
+
+	-- Painel 1
+	local pEsq = mkPainel(0, 180, "Efeitos & Modelos")
+	local bBass = mkBtn(pEsq, UDim2.new(0, 8, 0, 28), UDim2.new(0, 80, 0, 24), "Bass: OFF", Color3.fromRGB(255, 130, 130))
+	bBass.MouseButton1Click:Connect(function() eq.Enabled = not eq.Enabled bBass.Text = eq.Enabled and "Bass: ON" or "Bass: OFF" bBass.TextColor3 = eq.Enabled and Color3.fromRGB(120, 255, 140) or Color3.fromRGB(255, 130, 130) end)
+	local bEco = mkBtn(pEsq, UDim2.new(0, 92, 0, 28), UDim2.new(0, 80, 0, 24), "Eco: OFF", Color3.fromRGB(255, 130, 130))
+	bEco.MouseButton1Click:Connect(function() rev.Enabled = not rev.Enabled bEco.Text = rev.Enabled and "Eco: ON" or "Eco: OFF" bEco.TextColor3 = rev.Enabled and Color3.fromRGB(120, 255, 140) or Color3.fromRGB(255, 130, 130) end)
+	local bDist = mkBtn(pEsq, UDim2.new(0, 8, 0, 56), UDim2.new(0, 80, 0, 24), "Estouro: OFF", Color3.fromRGB(255, 130, 130))
+	bDist.MouseButton1Click:Connect(function() dist.Enabled = not dist.Enabled bDist.Text = dist.Enabled and "Estouro: ON" or "Estouro: OFF" bDist.TextColor3 = dist.Enabled and Color3.fromRGB(120, 255, 140) or Color3.fromRGB(255, 130, 130) end)
+
+	mkLbl(pEsq, UDim2.new(0, 92, 0, 56), UDim2.new(0, 38, 0, 24), "Pitch:", Color3.fromRGB(130, 210, 255), Enum.TextXAlignment.Left)
+	local bxPitch = mkBox(pEsq, UDim2.new(0, 128, 0, 56), UDim2.new(0, 44, 0, 24), "1.0", "1.0")
+	bxPitch.FocusLost:Connect(function() local v = tonumber(bxPitch.Text:gsub(",", ".")) if v then som.PlaybackSpeed = math.clamp(v, 0.1, 5) end bxPitch.Text = tostring(som.PlaybackSpeed) end)
+
+	local bNot = mkBtn(pEsq, UDim2.new(0, 8, 0, 84), UDim2.new(0, 80, 0, 24), "Notas: ON", Color3.fromRGB(120, 255, 140))
+	bNot.MouseButton1Click:Connect(function() notasOn = not notasOn bNot.Text = notasOn and "Notas: ON" or "Notas: OFF" bNot.TextColor3 = notasOn and Color3.fromRGB(120, 255, 140) or Color3.fromRGB(255, 130, 130) end)
+	local bVis = mkBtn(pEsq, UDim2.new(0, 92, 0, 84), UDim2.new(0, 80, 0, 24), "Pulso: ON", Color3.fromRGB(120, 255, 140))
+	bVis.MouseButton1Click:Connect(function() visOn = not visOn bVis.Text = visOn and "Pulso: ON" or "Pulso: OFF" bVis.TextColor3 = visOn and Color3.fromRGB(120, 255, 140) or Color3.fromRGB(255, 130, 130) end)
+
+	local bMod = mkBtn(pEsq, UDim2.new(0, 8, 0, 116), UDim2.new(0, 164, 0, 28), "[B] " .. mIni.nome, Color3.fromRGB(255, 220, 100))
+	local function proxMod()
+		modIdx = (modIdx % #MODELOS) + 1
+		local m = MODELOS[modIdx]
+		tool.ToolTip, bMod.Text = m.nome, "[B] " .. m.nome
+		meshMao.MeshId, meshMao.TextureId = "rbxassetid://" .. m.mesh, "rbxassetid://" .. m.tex
+		if meshCostas then meshCostas.MeshId, meshCostas.TextureId = "rbxassetid://" .. m.mesh, "rbxassetid://" .. m.tex end
+	end
+	bMod.MouseButton1Click:Connect(proxMod)
+
+	local bTema = mkBtn(pEsq, UDim2.new(0, 8, 0, 150), UDim2.new(0, 164, 0, 28), "Tema: " .. TEMAS[temaIdx].nome, Color3.fromRGB(180, 220, 255))
+	bTema.MouseButton1Click:Connect(function()
+end)
+local cIn = UIS.InputBegan:Connect(function(inp, gp)
+if gp or not equipado then return end
+if inp.KeyCode == Enum.KeyCode.M then altMenu() elseif inp.KeyCode == Enum.KeyCode.B then proxMod() end
+end)
+tool.Equipped:Connect(function() equipado, gui.Enabled, cont.Visible, btnAlt.Text, som.Parent, part.Parent = true, true, true, "Esconder Menu [M]", handle, handle rmCostas() end)
+tool.Unequipped:Connect(function()
+equipado, gui.Enabled = false, false
+local t = player.Character and player.Character:FindFirstChild("Torso")
+local rs = t and t:FindFirstChild("Right Shoulder")
+if rs then rs.Transform = CFrame.new() end
+porCostas()
+end)
+local cLp
+cLp = RunService.Stepped:Connect(function()
+if not tool.Parent and not modCostas then cLp:Disconnect() cCam:Disconnect() cIn:Disconnect() return end
+if equipado then
+local t = player.Character and player.Character:FindFirstChild("Torso")
+local rs = t and t:FindFirstChild("Right Shoulder")
+if rs then rs.Transform = CFrame.new(0, 0.15, 0) * CFrame.Angles(math.rad(145), 0, math.rad(-15)) end
+end
+part.Enabled = notasOn and som.IsPlaying
+local p = (visOn and som.IsPlaying) and math.clamp(som.PlaybackLoudness / 1500, 0, 0.22) or 0
+meshMao.Scale = Vector3.new(1 + p, 1 + p, 1 + p)
+if meshCostas then meshCostas.Scale = Vector3.new(1.05 + p, 1.05 + p, 1.05 + p) end
+end)
+attLista()
+tool.Parent = bp
+porCostas()
+end
+darBoombox()
+player.CharacterAdded:Connect(function() task.wait(0.25) darBoombox() end)
