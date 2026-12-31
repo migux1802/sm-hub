@@ -1,0 +1,657 @@
+-- LocalScript (Client-Side) | Puxar Esqueleto pela Cabeça (Ragdoll Pendurado) + Pele Fica no Chão (Roupas/Texturas 100% Preservadas)
+local Players = game:GetService("Players")
+local ContextActionService = game:GetService("ContextActionService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local Debris = game:GetService("Debris")
+
+local player = Players.LocalPlayer
+if not player then return end
+
+local camera = workspace.CurrentCamera
+local rng = Random.new()
+local emCooldown = false
+
+local STAY_TIME = 18
+local FADE_TIME = 5
+local MAX_DROPS = 250
+local MAX_STAINS = 600
+
+local COR_OSSO = Color3.fromRGB(235, 230, 215)
+local COR_PRINCIPAL = Color3.fromRGB(165, 0, 0)
+local COR_FIO = Color3.fromRGB(195, 25, 40)
+
+local SONS_IMPACTO = { 9114487171, 9114487361, 9114487054 }
+local SOM_MEMBRO = 94140797883354
+local SONS_GOTA = { 130585085113832, 9113464573 }
+local SOM_TENSAO = 82176913611683
+
+local MESHES_OSSO_R6 = {
+	["Torso"] = "rbxassetid://36780113",
+	["Left Arm"] = "rbxassetid://36780032",
+	["Right Arm"] = "rbxassetid://36780156",
+	["Left Leg"] = "rbxassetid://36780079",
+	["Right Leg"] = "rbxassetid://36780195",
+	["Head"] = "rbxassetid://36869983",
+}
+
+local MESHES_OSSO_R15 = {
+	["UpperTorso"] = "rbxassetid://16606212",
+	["LowerTorso"] = "rbxassetid://16606185",
+	["LeftUpperArm"] = "rbxassetid://16606233",
+	["LeftLowerArm"] = "rbxassetid://16606256",
+	["LeftHand"] = "rbxassetid://16606274",
+	["RightUpperArm"] = "rbxassetid://16606300",
+	["RightLowerArm"] = "rbxassetid://16606321",
+	["RightHand"] = "rbxassetid://16606341",
+	["LeftUpperLeg"] = "rbxassetid://16606364",
+	["LeftLowerLeg"] = "rbxassetid://16606384",
+	["LeftFoot"] = "rbxassetid://16606402",
+	["RightUpperLeg"] = "rbxassetid://16606423",
+	["RightLowerLeg"] = "rbxassetid://16606443",
+	["RightFoot"] = "rbxassetid://16606462",
+	["Head"] = "rbxassetid://36869983",
+}
+
+local fxFolder = Instance.new("Folder")
+fxFolder.Name = "ExtrairEsqueletoFX"
+fxFolder.Parent = workspace
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.RespectCanCollide = true
+
+local function tweenObj(o, t, goal, delayTime, style, dir)
+	if not o or not o.Parent then return nil end
+	local tw = TweenService:Create(
+		o,
+		TweenInfo.new(t, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out, 0, false, delayTime or 0),
+		goal
+	)
+	tw:Play()
+	return tw
+end
+
+local lastPick = {}
+local function pick(list)
+	local i = rng:NextInteger(1, #list)
+	if i == lastPick[list] then i = i % #list + 1 end
+	lastPick[list] = i
+	return list[i]
+end
+
+local function playSound(id, parent, volume, pitch)
+	if not parent or not parent.Parent then return end
+	local s = Instance.new("Sound")
+	s.SoundId = "rbxassetid://" .. tostring(id)
+	s.Volume = volume or 2.5
+	s.PlaybackSpeed = pitch or rng:NextNumber(0.92, 1.08)
+	s.RollOffMaxDistance = 70
+	s.Parent = parent
+	s:Play()
+	Debris:AddItem(s, 6)
+end
+
+local function tremerCamera(intensidade, duracao, fovKick)
+	if not camera then return end
+	local fovOrig = camera.FieldOfView
+	if fovKick then
+		tweenObj(camera, 0.08, { FieldOfView = fovOrig + fovKick })
+		task.delay(0.09, function()
+			if camera then tweenObj(camera, 0.25, { FieldOfView = fovOrig }) end
+		end)
+	end
+
+	task.spawn(function()
+		local tempo = 0
+		while tempo < duracao do
+			local dt = RunService.RenderStepped:Wait()
+			tempo += dt
+			local fator = 1 - (tempo / duracao)
+			local offset = Vector3.new(
+				(rng:NextNumber() - 0.5) * 2 * intensidade * fator,
+				(rng:NextNumber() - 0.5) * 2 * intensidade * fator,
+				(rng:NextNumber() - 0.5) * 2 * intensidade * fator
+			)
+			camera.CFrame = camera.CFrame * CFrame.new(offset)
+		end
+	end)
+end
+
+local function criarParticulaLiquido(size, shape)
+	local p = Instance.new("Part")
+	p.Shape = shape or Enum.PartType.Block
+	p.Size = size
+	p.Color = Color3.fromRGB(rng:NextInteger(80, 135), 0, 0)
+	p.Material = Enum.Material.SmoothPlastic
+	p.Reflectance = 0.15
+	p.Anchored = true
+	p.CastShadow = false
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Parent = fxFolder
+	return p
+end
+
+local function lump(p)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType, mesh.Parent = Enum.MeshType.Sphere, p
+end
+
+local stains = {}
+local function disc(pos, normal, width, grow, surface)
+	local point = pos + normal * rng:NextNumber(0.01, 0.05)
+	local p = criarParticulaLiquido(Vector3.new(0.04, width * 0.3, width * 0.3), Enum.PartType.Cylinder)
+	p.CFrame = CFrame.lookAt(point, point + normal) * CFrame.Angles(0, math.pi / 2, 0)
+	tweenObj(p, grow, { Size = Vector3.new(0.04, width, width * rng:NextNumber(0.7, 1.2)) })
+
+	if surface and not surface:IsA("Terrain") and not surface.Anchored then
+		p.Anchored = false
+		p.Massless = true
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1, weld.Parent = p, surface, p
+	end
+
+	task.delay(5, function()
+		tweenObj(p, 10, { Color = Color3.fromRGB(45, 3, 2), Reflectance = 0 })
+	end)
+	tweenObj(p, FADE_TIME, { Transparency = 1 }, STAY_TIME)
+	Debris:AddItem(p, STAY_TIME + FADE_TIME)
+
+	table.insert(stains, p)
+	if #stains > MAX_STAINS then
+		local old = table.remove(stains, 1)
+		if old and old.Parent then old:Destroy() end
+	end
+end
+
+local lastDrip = 0
+local function splat(hit)
+	local n, pos = hit.Normal, hit.Position
+	local width = rng:NextNumber(0.45, 1.3)
+	disc(pos, n, width, 0.3, hit.Instance)
+
+	local side = n:Cross(math.abs(n.Y) > 0.9 and Vector3.xAxis or Vector3.yAxis).Unit
+	for _ = 1, rng:NextInteger(2, 3) do
+		local offset = CFrame.fromAxisAngle(n, rng:NextNumber(0, 6.28)) * side * width * rng:NextNumber(0.4, 1.4)
+		local near = workspace:Raycast(pos + offset + n * 0.3, -n * 0.6, rayParams)
+		if near then
+			disc(near.Position, near.Normal, width * rng:NextNumber(0.12, 0.28), 0.15, near.Instance)
+		end
+	end
+
+	if os.clock() - lastDrip > 0.12 then
+		lastDrip = os.clock()
+		local at = Instance.new("Attachment")
+		at.Position = pos
+		at.Parent = workspace.Terrain
+		playSound(pick(SONS_GOTA), at, 0.45)
+		Debris:AddItem(at, 4)
+	end
+end
+
+local drops = {}
+local function launchDrop(origin, velocity)
+	if #drops >= MAX_DROPS then return end
+	local size = rng:NextNumber(0.07, 0.25)
+	local p = criarParticulaLiquido(Vector3.one * size)
+	lump(p)
+	p.Position = origin
+	table.insert(drops, { p = p, pos = origin, vel = velocity, size = size, age = 0 })
+end
+
+local function burst(origin, amount, speed, direction)
+	for _ = 1, amount do
+		launchDrop(
+			origin,
+			(direction or Vector3.zero) * rng:NextNumber(0.3, 1) * speed
+				+ rng:NextUnitVector() * rng:NextNumber(2, speed * 0.6)
+				+ Vector3.yAxis * 6
+		)
+	end
+end
+
+RunService.Heartbeat:Connect(function(dt)
+	if #drops == 0 then return end
+	local ignore = { fxFolder }
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Character then table.insert(ignore, p.Character) end
+	end
+	rayParams.FilterDescendantsInstances = ignore
+
+	for i = #drops, 1, -1 do
+		local d = drops[i]
+		d.age += dt
+		d.vel = d.vel * (1 - 0.6 * dt) + Vector3.new(0, -70 * dt, 0)
+		local step = d.vel * dt
+		local hit = workspace:Raycast(d.pos, step, rayParams)
+		if hit or d.age > 3.5 then
+			if hit then splat(hit) end
+			if d.p and d.p.Parent then d.p:Destroy() end
+			table.remove(drops, i)
+		else
+			d.pos += step
+			if d.p and d.p.Parent then
+				d.p.Size = Vector3.new(d.size, d.size, math.clamp(d.vel.Magnitude * 0.045, d.size, 2))
+				d.p.CFrame = CFrame.lookAt(d.pos, d.pos + d.vel)
+			end
+		end
+	end
+end)
+
+local function criarFiosPuxao(maoPart, alvoPart)
+	local fios = {}
+	local ativo = true
+
+	for i = -3, 3 do
+		local gros = rng:NextNumber(0.11, 0.17)
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.Massless = true
+		p.Material = Enum.Material.SmoothPlastic
+		p.Color = (i % 2 == 0) and COR_PRINCIPAL or COR_FIO
+		p.Shape = Enum.PartType.Cylinder
+		p.Size = Vector3.new(0.2, gros, gros)
+		p.Parent = fxFolder
+
+		table.insert(fios, {
+			part = p,
+			off = Vector3.new(i * 0.09, 0, (i % 2 == 0) and 0.07 or -0.07),
+			gros = gros,
+			fator = 1
+		})
+	end
+
+	task.spawn(function()
+		while ativo and maoPart and maoPart.Parent and alvoPart and alvoPart.Parent do
+			for _, f in ipairs(fios) do
+				if f.part and f.part.Parent then
+					local posA = (maoPart.CFrame * CFrame.new(0, -0.75, 0) * CFrame.new(f.off)).Position
+					local posB = (alvoPart.CFrame * CFrame.new(f.off)).Position
+					local dist = (posA - posB).Magnitude
+					local meio = (posA + posB) * 0.5
+					local esp = math.max(0.02, f.gros * f.fator)
+
+					f.part.Size = Vector3.new(dist + 0.05, esp, esp)
+					f.part.CFrame = CFrame.lookAt(meio, posB) * CFrame.Angles(0, math.rad(90), 0)
+				end
+			end
+			task.wait()
+		end
+	end)
+
+	return fios, function()
+		ativo = false
+		for _, f in ipairs(fios) do
+			if f.part and f.part.Parent then f.part:Destroy() end
+		end
+	end
+end
+
+local function construirEsqueletoRagdollNaMao(alvoChar, maoPart)
+	local hum = alvoChar:FindFirstChildOfClass("Humanoid")
+	local isR15 = hum and hum.RigType == Enum.HumanoidRigType.R15
+	local tabelaMeshes = isR15 and MESHES_OSSO_R15 or MESHES_OSSO_R6
+
+	local esqModel = Instance.new("Model")
+	esqModel.Name = "EsqueletoExtraidoRagdoll"
+
+	local mapaPartes = {}
+	local pecasFisicas = {}
+
+	for _, partOrig in ipairs(alvoChar:GetChildren()) do
+		if partOrig:IsA("BasePart") and partOrig.Name ~= "HumanoidRootPart" and tabelaMeshes[partOrig.Name] then
+			local osso = Instance.new("Part")
+			osso.Name = partOrig.Name
+			osso.Size = partOrig.Size
+			osso.CFrame = partOrig.CFrame
+			osso.Color = COR_OSSO
+			osso.Material = Enum.Material.SmoothPlastic
+			osso.Anchored = false
+			osso.CanCollide = false
+			osso.Massless = true
+			osso.Parent = esqModel
+
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.FileMesh
+			mesh.MeshId = tabelaMeshes[partOrig.Name]
+			if string.find(mesh.MeshId, "16606") then
+				mesh.Scale = Vector3.new(0.01, 0.01, 0.01)
+			elseif partOrig.Name == "Head" then
+				mesh.Scale = Vector3.new(1.05, 1.05, 1.05)
+			else
+				mesh.Scale = Vector3.new(1, 1, 1)
+			end
+			mesh.Parent = osso
+
+			mapaPartes[partOrig.Name] = osso
+			table.insert(pecasFisicas, osso)
+		end
+	end
+
+	for _, joint in ipairs(alvoChar:GetDescendants()) do
+		if joint:IsA("Motor6D") and joint.Part0 and joint.Part1 then
+			local osso0 = mapaPartes[joint.Part0.Name]
+			local osso1 = mapaPartes[joint.Part1.Name]
+			if osso0 and osso1 then
+				local a0 = Instance.new("Attachment", osso0)
+				local a1 = Instance.new("Attachment", osso1)
+				a0.CFrame = joint.C0
+				a1.CFrame = joint.C1
+
+				local socket = Instance.new("BallSocketConstraint")
+				socket.Attachment0 = a0
+				socket.Attachment1 = a1
+				socket.LimitsEnabled = true
+				socket.TwistLimitsEnabled = true
+				socket.UpperAngle = 75
+				socket.Parent = osso0
+			end
+		end
+	end
+
+	esqModel.Parent = fxFolder
+
+	local headOsso = mapaPartes["Head"]
+	local weldMao = nil
+	if headOsso and maoPart then
+		headOsso.CFrame = maoPart.CFrame * CFrame.new(0, -1.15, -0.15) * CFrame.Angles(math.rad(-20), 0, 0)
+		weldMao = Instance.new("WeldConstraint")
+		weldMao.Part0 = maoPart
+		weldMao.Part1 = headOsso
+		weldMao.Parent = headOsso
+	end
+
+	return esqModel, weldMao, pecasFisicas
+end
+
+local function ativarPeleVaziaRagdoll10s(alvoChar)
+	local hum = alvoChar:FindFirstChildOfClass("Humanoid")
+	local root = alvoChar:FindFirstChild("HumanoidRootPart")
+	local torso = alvoChar:FindFirstChild("Torso") or alvoChar:FindFirstChild("UpperTorso")
+	local juntas, pecas = {}, {}
+	local vel = hum and hum.WalkSpeed or 16
+	local pulo = hum and hum.JumpPower or 50
+
+	if hum then
+		hum.PlatformStand = true
+		hum.AutoRotate = false
+		hum.WalkSpeed = 0
+		hum.JumpPower = 0
+	end
+
+	for _, j in ipairs(alvoChar:GetDescendants()) do
+		if j:IsA("Motor6D") and j.Part0 and j.Part1 then
+			table.insert(juntas, j)
+			j.Enabled = false
+			local a0 = Instance.new("Attachment", j.Part0)
+			local a1 = Instance.new("Attachment", j.Part1)
+			local s = Instance.new("BallSocketConstraint", j.Part0)
+			a0.CFrame = j.C0
+			a1.CFrame = j.C1
+			s.Attachment0 = a0
+			s.Attachment1 = a1
+			s.LimitsEnabled = true
+			s.TwistLimitsEnabled = true
+			s.UpperAngle = 95
+			table.insert(pecas, a0)
+			table.insert(pecas, a1)
+			table.insert(pecas, s)
+		elseif j:IsA("BasePart") and j.Name ~= "HumanoidRootPart" then
+			local isAcc = j.Parent and j.Parent:IsA("Accessory")
+			j.CanCollide = not isAcc
+		end
+	end
+
+	task.spawn(function()
+		for beat = 1, 20 do
+			if not alvoChar or not alvoChar.Parent or not torso or not torso.Parent then break end
+			if root and root.Parent then
+				root.AssemblyLinearVelocity = Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
+			end
+			if beat % 2 == 1 then
+				burst(torso.Position, 6, 12, torso.CFrame.UpVector)
+			end
+			task.wait(0.5)
+		end
+
+		for _, item in ipairs(pecas) do
+			if item and item.Parent then item:Destroy() end
+		end
+		for _, j in ipairs(juntas) do
+			if j and j.Parent then j.Enabled = true end
+		end
+
+		if root and root.Parent and torso and torso.Parent then
+			root.CFrame = CFrame.new(torso.Position + Vector3.new(0, 3, 0))
+		end
+		if hum and hum.Parent then
+			hum.PlatformStand = false
+			hum.AutoRotate = true
+			hum.WalkSpeed = vel
+			hum.JumpPower = pulo
+			hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
+	end)
+end
+
+local function obterMinhasJuntas(char)
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not hum or not root then return nil end
+
+	if hum.RigType == Enum.HumanoidRigType.R15 then
+		local lowerTorso = char:FindFirstChild("LowerTorso")
+		local upperTorso = char:FindFirstChild("UpperTorso")
+		local head = char:FindFirstChild("Head")
+		local rUpper = char:FindFirstChild("RightUpperArm")
+		local lUpper = char:FindFirstChild("LeftUpperArm")
+		return {
+			isR15 = true,
+			root = root,
+			torso = upperTorso or lowerTorso,
+			rArm = char:FindFirstChild("RightHand") or rUpper,
+			lArm = char:FindFirstChild("LeftHand") or lUpper,
+			rS = rUpper and rUpper:FindFirstChild("RightShoulder"),
+			lS = lUpper and lUpper:FindFirstChild("LeftShoulder"),
+			neck = head and head:FindFirstChild("Neck"),
+			rJ = lowerTorso and lowerTorso:FindFirstChild("Root"),
+		}
+	else
+		local torso = char:FindFirstChild("Torso")
+		return {
+			isR15 = false,
+			root = root,
+			torso = torso,
+			rArm = char:FindFirstChild("Right Arm"),
+			lArm = char:FindFirstChild("Left Arm"),
+			rS = torso and torso:FindFirstChild("Right Shoulder"),
+			lS = torso and torso:FindFirstChild("Left Shoulder"),
+			neck = torso and torso:FindFirstChild("Neck"),
+			rJ = root:FindFirstChild("RootJoint"),
+		}
+	end
+end
+
+local function executarExtracaoPelaCabeca(alvoChar)
+	local char = player.Character
+	if not char or not alvoChar or not char:FindFirstChild("ExtrairEsqueleto") then return end
+
+	local eu = obterMinhasJuntas(char)
+	local aRoot = alvoChar:FindFirstChild("HumanoidRootPart")
+	local aHead = alvoChar:FindFirstChild("Head")
+	local aHum = alvoChar:FindFirstChildOfClass("Humanoid")
+	local alvoIsR15 = aHum and aHum.RigType == Enum.HumanoidRigType.R15
+	local aTorso = alvoChar:FindFirstChild(alvoIsR15 and "UpperTorso" or "Torso")
+
+	if not (eu and eu.rS and eu.lS and eu.rJ and eu.rArm and eu.lArm and aRoot and aHead and aTorso and aHum and aHum.Health > 0) then return end
+
+	if alvoChar:GetAttribute("SendoExtraido") then return end
+	alvoChar:SetAttribute("SendoExtraido", true)
+
+	eu.root.Anchored = true
+	aRoot.Anchored = true
+
+	local function finalizarLimpezaSegura()
+		if eu.root and eu.root.Parent then eu.root.Anchored = false end
+		if aRoot and aRoot.Parent then aRoot.Anchored = false end
+		if alvoChar and alvoChar.Parent then alvoChar:SetAttribute("SendoExtraido", nil) end
+	end
+
+	local sucesso, err = pcall(function()
+		local cfAlvoFrente = eu.root.CFrame * CFrame.new(0, 0, -2.15) * CFrame.Angles(0, math.pi, 0)
+		tweenObj(aRoot, 0.16, { CFrame = cfAlvoFrente })
+
+		local o = {
+			rS = eu.rS.C0,
+			lS = eu.lS.C0,
+			n = eu.neck and eu.neck.C0,
+			rJ = eu.rJ.C0,
+		}
+
+		playSound(pick(SONS_IMPACTO), aHead, 3.0, 0.9)
+		if eu.isR15 then
+			tweenObj(eu.lS, 0.2, { C0 = o.lS * CFrame.Angles(math.rad(85), 0, math.rad(22)) }, 0, Enum.EasingStyle.Back)
+			tweenObj(eu.rS, 0.2, { C0 = o.rS * CFrame.Angles(math.rad(118), 0, math.rad(-15)) }, 0, Enum.EasingStyle.Back)
+			tweenObj(eu.rJ, 0.2, { C0 = o.rJ * CFrame.Angles(math.rad(-10), math.rad(-12), 0) })
+		else
+			tweenObj(eu.lS, 0.2, { C0 = o.lS * CFrame.Angles(0, math.rad(-25), math.rad(-85)) }, 0, Enum.EasingStyle.Back)
+			tweenObj(eu.rS, 0.2, { C0 = o.rS * CFrame.Angles(math.rad(15), math.rad(15), math.rad(118)) }, 0, Enum.EasingStyle.Back)
+			tweenObj(eu.rJ, 0.2, { C0 = o.rJ * CFrame.Angles(math.rad(10), 0, math.rad(12)) })
+			if o.n then tweenObj(eu.neck, 0.2, { C0 = o.n * CFrame.Angles(math.rad(8), 0, math.rad(-10)) }) end
+		end
+		task.wait(0.26)
+
+		playSound(SOM_TENSAO, aHead, 3.0, 0.85)
+		local fios, limparFios = criarFiosPuxao(eu.rArm, aHead)
+
+		for estagio = 1, 4 do
+			local dirT = (estagio % 2 == 0) and 1 or -1
+			if eu.isR15 then
+				tweenObj(eu.rS, 0.09, { C0 = o.rS * CFrame.Angles(math.rad(130 + estagio * 4), math.rad(dirT * 4), math.rad(-10)) })
+				tweenObj(eu.rJ, 0.09, { C0 = o.rJ * CFrame.Angles(math.rad(estagio * 4), math.rad(-12), 0) })
+			else
+				tweenObj(eu.rS, 0.09, { C0 = o.rS * CFrame.Angles(math.rad(-10 - estagio * 4), math.rad(dirT * 5), math.rad(130 + estagio * 4)) })
+				tweenObj(eu.rJ, 0.09, { C0 = o.rJ * CFrame.Angles(math.rad(-estagio * 4), 0, math.rad(12)) })
+			end
+			tweenObj(aRoot, 0.09, { CFrame = cfAlvoFrente * CFrame.new(dirT * 0.05, estagio * 0.12, 0) })
+			for _, f in ipairs(fios) do f.fator = 1 - (estagio * 0.2) end
+			task.wait(0.1)
+		end
+
+		playSound(SOM_MEMBRO, aHead, 4.0, 0.82)
+		tremerCamera(0.6, 0.32, 5.5)
+		limparFios()
+		eu.rArm.Color = COR_PRINCIPAL
+
+		local esqModel, weldMao, pecasEsqueleto = construirEsqueletoRagdollNaMao(alvoChar, eu.rArm)
+
+		if eu.isR15 then
+			tweenObj(eu.rS, 0.2, { C0 = o.rS * CFrame.Angles(math.rad(165), math.rad(15), math.rad(15)) }, 0, Enum.EasingStyle.Back)
+			tweenObj(eu.lS, 0.2, { C0 = o.lS * CFrame.Angles(math.rad(25), 0, math.rad(-15)) })
+			tweenObj(eu.rJ, 0.2, { C0 = o.rJ * CFrame.Angles(math.rad(14), math.rad(-18), 0) }, 0, Enum.EasingStyle.Back)
+		else
+			tweenObj(eu.rS, 0.2, { C0 = o.rS * CFrame.Angles(math.rad(-25), math.rad(-15), math.rad(165)) }, 0, Enum.EasingStyle.Back)
+			tweenObj(eu.lS, 0.2, { C0 = o.lS * CFrame.Angles(math.rad(-15), 0, math.rad(-25)) })
+			tweenObj(eu.rJ, 0.2, { C0 = o.rJ * CFrame.Angles(math.rad(-14), 0, math.rad(18)) }, 0, Enum.EasingStyle.Back)
+			if o.n then tweenObj(eu.neck, 0.2, { C0 = o.n * CFrame.Angles(math.rad(-22), 0, math.rad(-15)) }) end
+		end
+
+		burst(aHead.Position, 85, 32, Vector3.yAxis)
+
+		aRoot.Anchored = false
+		ativarPeleVaziaRagdoll10s(alvoChar)
+
+		for _, osso in ipairs(pecasEsqueleto) do
+			if osso.Name ~= "Head" then
+				osso.AssemblyLinearVelocity = Vector3.new(rng:NextNumber(-6, 6), 14, rng:NextNumber(-6, 6))
+			end
+		end
+
+		task.wait(1.8)
+
+		if weldMao then weldMao:Destroy() end
+		for _, osso in ipairs(pecasEsqueleto) do
+			if osso and osso.Parent then
+				osso.CanCollide = true
+				osso.Massless = false
+				osso.AssemblyLinearVelocity = eu.root.CFrame.LookVector * 8 + Vector3.new(0, 4, 0)
+				tweenObj(osso, FADE_TIME, { Transparency = 1 }, 6)
+			end
+		end
+		if esqModel then
+			Debris:AddItem(esqModel, 6 + FADE_TIME)
+		end
+
+		tweenObj(eu.rS, 0.35, { C0 = o.rS })
+		tweenObj(eu.lS, 0.35, { C0 = o.lS })
+		tweenObj(eu.rJ, 0.35, { C0 = o.rJ })
+		if o.n then tweenObj(eu.neck, 0.35, { C0 = o.n }) end
+		task.wait(0.36)
+	end)
+
+	if not sucesso then
+		warn("Erro recuperado na extração:", err)
+	end
+
+	finalizarLimpezaSegura()
+end
+
+local function tentarAtacar()
+	if emCooldown then return end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+
+	local alvo, menorDist = nil, 8
+	for _, obj in ipairs(workspace:GetDescendants()) do
+		if obj:IsA("Humanoid") and obj.Health > 0 and not obj.PlatformStand and obj.Parent ~= char then
+			local alvoChar = obj.Parent
+			if alvoChar and not alvoChar:GetAttribute("SendoExtraido") then
+				local aRoot = alvoChar:FindFirstChild("HumanoidRootPart")
+				if aRoot then
+					local dist = (root.Position - aRoot.Position).Magnitude
+					if dist <= menorDist and root.CFrame.LookVector:Dot((aRoot.Position - root.Position).Unit) > 0.3 then
+						menorDist, alvo = dist, alvoChar
+					end
+				end
+			end
+		end
+	end
+
+	if alvo then
+		emCooldown = true
+		task.spawn(function()
+			executarExtracaoPelaCabeca(alvo)
+			emCooldown = false
+		end)
+	end
+end
+
+local function iniciarSistema(char)
+	local bp = player:WaitForChild("Backpack")
+	task.wait(0.2)
+	if not bp:FindFirstChild("ExtrairEsqueleto") and not char:FindFirstChild("ExtrairEsqueleto") then
+		local tool = Instance.new("Tool")
+		tool.Name = "ExtrairEsqueleto"
+		tool.RequiresHandle = false
+		tool.CanBeDropped = false
+		tool.Activated:Connect(tentarAtacar)
+		tool.Equipped:Connect(function()
+			ContextActionService:BindAction("ExecutarExtracaoMobile", function(_, st)
+				if st == Enum.UserInputState.Begin then tentarAtacar() end
+			end, true)
+			ContextActionService:SetTitle("ExecutarExtracaoMobile", "EXTRAIR")
+			ContextActionService:SetPosition("ExecutarExtracaoMobile", UDim2.new(1, -155, 1, -135))
+		end)
+		tool.Unequipped:Connect(function()
+			ContextActionService:UnbindAction("ExecutarExtracaoMobile")
+		end)
+		tool.Parent = bp
+	end
+end
+
+if player.Character then iniciarSistema(player.Character) end
+player.CharacterAdded:Connect(iniciarSistema)
