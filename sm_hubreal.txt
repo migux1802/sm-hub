@@ -1,23 +1,5 @@
---[[
-    ============================================================================
-    CLASSIC BLACK & WHITE HUB UI (GHOST-STYLE) — V2 (POSIÇÃO PERSONALIZÁVEL)
-    ============================================================================
-    Novidades na V2:
-    - Escolha exata de onde a Imagem e o Texto vão ficar na Tab:
-        * Posição na Página: Topo (acima dos botões), Embaixo (abaixo dos botões)
-          ou Livre / Arrastável (você arrasta o card com o mouse/dedo para
-          qualquer lugar da tela da Tab!).
-        * Layout Interno (Imagem + Texto): Esquerda, Direita, Centralizado ou
-          Banner Largo.
-        * Controles rápidos no próprio card criado: botões [▲] [▼] para subir/descer
-          a ordem, [Mover] para alternar entre Fixo e Livre/Arrastável, e [X] para
-          remover se precisar refazer.
-    ============================================================================
-]]
-
-warn("1 - comecou")
-
--- ============================================================
+if false then
+==============================================
 -- KEY SYSTEM
 -- ============================================================
 local KEY_CERTA = "smhub"
@@ -138,7 +120,7 @@ local function LimparHubAntigo()
 end
 LimparHubAntigo()
 
-
+end
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
@@ -2658,7 +2640,19 @@ task.spawn(function()
 end)
 
 	Notify("Hub V3 carregado com sucesso!", THEME.AccentSuccess)
-
+return {
+	Create = Create,
+	THEME = THEME,
+	CreateNewTab = CreateNewTab,
+	AddItemToTab = AddItemToTab,
+	AddBorder = AddBorder,
+	Notify = Notify,
+	Players = Players,
+	UserInputService = UserInputService,
+	LocalPlayer = LocalPlayer,
+	HttpService = HttpService,
+	Lighting = Lighting,
+}
 -- ============================================================
 -- ABA SCRIPTS: GitHub (so voce) + Supabase (todo mundo adiciona)
 -- ============================================================
