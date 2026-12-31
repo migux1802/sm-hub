@@ -393,6 +393,7 @@ CloseButton.MouseLeave:Connect(function()
     CloseButton.BackgroundColor3 = THEME.Background
 end)
 
+
 -- ============================================================================
 -- CAVEIRINHA FLUTUANTE (AO CLICAR NO X)
 -- ============================================================================
@@ -1779,7 +1780,7 @@ Create("TextLabel", {
 local savedData = LoadSave()
 if savedData and type(savedData.Tabs) == "table" then
 	for _, savedTab in ipairs(savedData.Tabs) do
-	if savedTab.Name ~= "Player" and savedTab.Name ~= "Executor" and savedTab.Name ~= "ScriptBlox" and savedTab.Name ~= "Scripts" and savedTab.Name ~= "Settings" and savedTab.Name ~= "Home" then
+	if savedTab.Name ~= "Player" and savedTab.Name ~= "Executor" and savedTab.Name ~= "ScriptBlox" and savedTab.Name ~= "Scripts" and savedTab.Name ~= "Settings" and savedTab.Name ~= "Home" and savedTab.Name ~= "Player Inspector" then
 			local tab = CreateNewTab(savedTab.Name, savedTab.Subtitle)
 			for _, item in ipairs(savedTab.Items or {}) do
 				AddItemToTab(tab, item.Mode, item.Top, item.Bottom, item.Placement, item.Align)
@@ -1955,7 +1956,7 @@ local Lighting = game:GetService("Lighting")
 local SETTINGS_FILE = "CustomHubSettings.json"
 
 local Settings = {
-	Theme = "Classic", Blur = 0, Opacity = 0, Scale = 1,
+	Theme = "Vermelho", Blur = 0, Opacity = 0, Scale = 1,
 	Sidebar = 140, FontScale = 1, Border = 1,
 	IconText = "HUB", IconImage = "", IconSize = 52,
 	Rounded = false, Toast = true, BlurOn = true,
@@ -1971,7 +1972,7 @@ if type(isfile) == "function" and type(readfile) == "function" then
 		for k, v in pairs(data) do Settings[k] = v end
 	end
 end
-
+if Settings.Theme ~= "Vermelho" and Settings.Theme ~= "Branco" and Settings.Theme ~= "Windows 7" and Settings.Theme ~= "Flipper" then Settings.Theme = "Vermelho" end
 local _settingsTicket = 0
 local function SaveSettings()
 	_settingsTicket += 1
@@ -1998,14 +1999,10 @@ local HubScale = MainFrame:FindFirstChildOfClass("UIScale") or Instance.new("UIS
 HubScale.Parent = MainFrame
 
 local THEMES = {
-	Classic = {0,0,0, 8,8,8, 24,24,24, 38,38,38, 215,215,215, 245,245,245, 185,185,185},
-	Azul = {5,10,25, 10,18,40, 20,35,70, 30,55,110, 90,160,255, 235,245,255, 160,190,230},
-	Roxo = {15,5,30, 25,10,45, 45,20,75, 65,30,110, 180,110,255, 245,235,255, 200,170,235},
 	Vermelho = {25,5,5, 40,10,10, 70,20,20, 110,30,30, 255,90,90, 255,235,235, 235,170,170},
-	Verde = {5,20,10, 10,35,18, 20,60,32, 30,90,48, 90,255,150, 235,255,240, 165,230,185},
-	Rosa = {30,8,20, 45,14,32, 75,25,55, 110,38,82, 255,130,200, 255,240,248, 240,185,215},
-	Dourado = {22,18,5, 35,28,10, 60,48,18, 90,72,28, 255,205,80, 255,248,225, 235,215,165},
 	Branco = {240,240,240, 225,225,225, 205,205,205, 185,185,185, 20,20,20, 10,10,10, 70,70,70},
+	["Windows 7"] = {170,205,235, 225,240,250, 190,220,245, 140,195,235, 0,120,215, 20,40,60, 70,100,130},
+	Flipper = {245,245,242, 255,255,255, 255,230,200, 255,130,0, 255,130,0, 20,20,20, 110,110,110},
 }
 local _currentTheme = THEME
 
@@ -2189,7 +2186,7 @@ end
 
 local themeRow = Row(122)
 RowLabel(themeRow, "Tema")
-local themeNames = {"Classic","Azul","Roxo","Vermelho","Verde","Rosa","Dourado","Branco","Midnight"}
+local themeNames = {"Vermelho","Branco","Windows 7","Flipper"}
 for i, name in ipairs(themeNames) do
 	local col = (i - 1) % 4
 	local line = math.floor((i - 1) / 4)
@@ -2303,26 +2300,32 @@ ApplyAll = function()
 	SaveSettings()
 end
 
+local function BaixarImagem(url, nomeArquivo)
+	if not (writefile and getcustomasset) then return "" end
+	local chave = nomeArquivo:gsub("%.png$", "")
+local guardado = MainFrame:GetAttribute(chave)
+	if guardado then return guardado end
+	local ok, dados = pcall(function() return game:HttpGet(url) end)
+	if not ok or not dados or #dados < 100 then return "" end
+	pcall(writefile, nomeArquivo, dados)
+	local ok2, asset = pcall(getcustomasset, nomeArquivo)
+	if ok2 and asset then
+		MainFrame:SetAttribute(chave, asset)
+		return asset
+	end
+	return ""
+end
+
 -- 3. Tema profissional: degrade, destaque, fonte propria
 local RICH_THEMES = {
-	Midnight = {Bg = {26,26,46}, Bg2 = {15,52,96}, Surface = {30,30,46},
-		Accent = {99,102,241}, Text = {255,255,255}, Sub = {209,213,219}, Font = Enum.Font.GothamBold},
-	Classic = {Bg = {0,0,0}, Bg2 = {28,28,28}, Surface = {10,10,10},
-		Accent = {255,255,255}, Text = {245,245,245}, Sub = {185,185,185}, Font = Enum.Font.Antique},
-	Azul = {Bg = {4,8,22}, Bg2 = {10,35,85}, Surface = {12,22,48},
-		Accent = {70,160,255}, Text = {235,245,255}, Sub = {155,190,235}, Font = Enum.Font.GothamBold},
-	Roxo = {Bg = {14,4,30}, Bg2 = {55,15,105}, Surface = {28,12,52},
-		Accent = {190,110,255}, Text = {248,240,255}, Sub = {205,175,240}, Font = Enum.Font.GothamBold},
 	Vermelho = {Bg = {24,4,4}, Bg2 = {85,12,12}, Surface = {42,10,10},
 		Accent = {255,75,75}, Text = {255,238,238}, Sub = {240,175,175}, Font = Enum.Font.GothamBold},
-	Verde = {Bg = {4,18,9}, Bg2 = {10,70,35}, Surface = {10,36,20},
-		Accent = {70,255,140}, Text = {238,255,242}, Sub = {165,235,190}, Font = Enum.Font.GothamBold},
-	Rosa = {Bg = {28,6,18}, Bg2 = {95,20,65}, Surface = {48,14,34},
-		Accent = {255,120,195}, Text = {255,242,249}, Sub = {245,190,220}, Font = Enum.Font.GothamBold},
-	Dourado = {Bg = {20,16,4}, Bg2 = {80,60,12}, Surface = {38,30,10},
-		Accent = {255,200,70}, Text = {255,250,228}, Sub = {238,218,170}, Font = Enum.Font.Antique},
 	Branco = {Bg = {238,238,238}, Bg2 = {205,210,220}, Surface = {250,250,250},
 		Accent = {25,25,25}, Text = {12,12,12}, Sub = {80,80,80}, Font = Enum.Font.GothamBold},
+		["Windows 7"] = {Bg = {165,205,238}, Bg2 = {110,175,228}, Surface = {235,245,252},
+	Accent = {0,120,215}, Text = {18,38,58}, Sub = {65,95,125}, Font = Enum.Font.SourceSansBold},
+	Flipper = {Bg = {242,242,238}, Bg2 = {255,160,60}, Surface = {255,255,255},
+	Accent = {255,130,0}, Text = {18,18,18}, Sub = {105,105,105}, Font = Enum.Font.Code},
 }
 
 local function C(t) return Color3.fromRGB(t[1], t[2], t[3]) end
@@ -2375,52 +2378,225 @@ ApplyTheme = function(name)
 		grad.Color = ColorSequence.new(C(theme.Bg), C(theme.Bg2))
 	end
 
-	-- Visual extra só do tema Midnight (igual o CSS)
-	local ehMidnight = (name == "Midnight")
+	local ehWin7 = (name == "Windows 7")
 
-	-- degradê de 3 cores: #1a1a2e -> #16213e -> #0f3460
-	local gradMain = MainFrame:FindFirstChildOfClass("UIGradient")
-	if gradMain and ehMidnight then
-		gradMain.Rotation = 45
-		gradMain.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(26, 26, 46)),
-			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(22, 33, 62)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(15, 52, 96)),
-		})
+	-- moldura de vidro Aero
+	MainFrame.BackgroundTransparency = ehWin7 and 0.2 or 0
+	TopBar.BackgroundTransparency = ehWin7 and 0.3 or 0
+	LeftSidebar.BackgroundColor3 = ehWin7 and Color3.fromRGB(220, 235, 248) or C(theme.Bg)
+	LeftSidebar.BackgroundTransparency = ehWin7 and 0.15 or 0
+
+	-- meio branco com margem de vidro em volta, igual o Notepad
+	BodyFrame.BackgroundColor3 = ehWin7 and Color3.fromRGB(255, 255, 255) or C(theme.Bg)
+	BodyFrame.Position = ehWin7 and UDim2.new(0, 6, 0, 28) or UDim2.new(0, 0, 0, 28)
+	BodyFrame.Size = ehWin7 and UDim2.new(1, -12, 1, -64) or UDim2.new(1, 0, 1, -28)
+	local bordaCorpo = BodyFrame:FindFirstChild("BordaWin7")
+	if not bordaCorpo then
+		bordaCorpo = Instance.new("UIStroke")
+		bordaCorpo.Name = "BordaWin7"
+		bordaCorpo.Color = Color3.fromRGB(140, 170, 200)
+		bordaCorpo.Thickness = 1
+		bordaCorpo.Parent = BodyFrame
 	end
+	bordaCorpo.Enabled = ehWin7
 
-	-- canto bem arredondado igual o card (24px), outros temas voltam pra 8
-	for _, frame in ipairs({MainFrame, TopBar, LeftSidebar}) do
+	-- canto arredondado da janela
+	for _, frame in ipairs({MainFrame, TopBar}) do
 		local corner = frame:FindFirstChildOfClass("UICorner")
 		if not corner then
 			corner = Instance.new("UICorner")
 			corner.Parent = frame
 		end
-		corner.CornerRadius = UDim.new(0, ehMidnight and 24 or 8)
+		corner.CornerRadius = UDim.new(0, ehWin7 and 8 or 0)
 	end
 
-	-- selinho verde igual o security-badge
-	local selo = TopBar:FindFirstChild("SeloSeguro")
-	if not selo then
-		selo = Instance.new("TextLabel")
-		selo.Name = "SeloSeguro"
-		selo.Size = UDim2.new(0, 86, 0, 20)
-		selo.Position = UDim2.new(1, -150, 0.5, -10)
-		selo.BackgroundColor3 = Color3.fromRGB(16, 185, 129)
-		selo.Text = "✓ SEGURO"
-		selo.TextColor3 = Color3.new(1, 1, 1)
-		selo.Font = Enum.Font.GothamBold
-		selo.TextSize = 11
-		selo.ZIndex = 5
-		selo.Parent = TopBar
-		Instance.new("UICorner", selo).CornerRadius = UDim.new(1, 0)
-		local gradSelo = Instance.new("UIGradient", selo)
-		gradSelo.Color = ColorSequence.new(
-			Color3.fromRGB(5, 150, 105), Color3.fromRGB(16, 185, 129))
-		gradSelo.Rotation = 45
+	-- brilho do vidro na barra de titulo: claro em cima, escuro embaixo
+	local gradTopo = TopBar:FindFirstChildOfClass("UIGradient")
+	if gradTopo and ehWin7 then
+		gradTopo.Rotation = 90
+		gradTopo.Color = ColorSequence.new(Color3.fromRGB(210, 232, 248), Color3.fromRGB(140, 190, 230))
 	end
-	selo.Visible = ehMidnight
 
+	-- botoes minimizar e maximizar
+	local function botaoJanela(nome, texto, deslocamento)
+		local btn = TopBar:FindFirstChild(nome)
+		if not btn then
+			btn = Instance.new("TextButton")
+			btn.Name = nome
+			btn.Size = UDim2.new(0, 29, 0, 19)
+			btn.Position = UDim2.new(1, deslocamento, 0, 0)
+			btn.BackgroundColor3 = Color3.fromRGB(150, 185, 215)
+			btn.BackgroundTransparency = 0.25
+			btn.Text = texto
+			btn.TextColor3 = Color3.new(1, 1, 1)
+			btn.Font = Enum.Font.SourceSansBold
+			btn.TextSize = 13
+			btn.AutoButtonColor = false
+			btn.Parent = TopBar
+			Instance.new("UIStroke", btn).Color = Color3.fromRGB(90, 120, 150)
+		end
+		btn.Visible = ehWin7
+		return btn
+	end
+
+	local btnMin = botaoJanela("MinWin7", "_", -103)
+	local btnMax = botaoJanela("MaxWin7", "□", -74)
+
+	if not btnMin:GetAttribute("Ligado") then
+		btnMin:SetAttribute("Ligado", true)
+		btnMin.MouseButton1Click:Connect(function()
+			MainFrame.Visible = false
+			FloatingIcon.Visible = true
+		end)
+	end
+	if not btnMax:GetAttribute("Ligado") then
+		btnMax:SetAttribute("Ligado", true)
+		btnMax.MouseButton1Click:Connect(function()
+			local grande = not MainFrame:GetAttribute("Maximizado")
+			MainFrame:SetAttribute("Maximizado", grande)
+			MainFrame.Size = grande and UDim2.new(0, 920, 0, 520) or UDim2.new(0, 660, 0, 330)
+			MainFrame.Position = grande and UDim2.new(0.5, -460, 0.5, -260) or UDim2.new(0.5, -330, 0.5, -165)
+		end)
+	end
+
+	-- X vermelho largo
+	CloseButton.BackgroundColor3 = ehWin7 and Color3.fromRGB(216, 72, 52) or C(theme.Bg)
+	CloseButton.TextColor3 = ehWin7 and Color3.new(1, 1, 1) or C(theme.Text)
+	CloseButton.Size = ehWin7 and UDim2.new(0, 45, 0, 19) or UDim2.new(0, 28, 0, 28)
+	CloseButton.Position = ehWin7 and UDim2.new(1, -45, 0, 0) or UDim2.new(1, -28, 0, 0)
+	local function imagem(pai, nome, id, tam, pos)
+		local im = pai:FindFirstChild(nome)
+		if not im then
+			im = Instance.new("ImageLabel")
+			im.Name = nome
+			im.BackgroundTransparency = 1
+			im.ScaleType = Enum.ScaleType.Stretch
+			im.ZIndex = 10
+			im.Parent = pai
+		end
+		im.Image = "rbxthumb://type=Asset&id=" .. id .. "&w=420&h=420"
+		im.Size = tam
+		im.Position = pos
+		im.Visible = ehWin7
+		return im
+	end
+
+	local papel = imagem(MainFrame, "PapelWin7", "77225197981381",
+		UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0))
+	papel.ZIndex = 0
+
+	FloatingLogo.Image = ehWin7
+		and "rbxthumb://type=Asset&id=91682892987633&w=420&h=420"
+		or "rbxthumb://type=Asset&id=92521881784638&w=420&h=420"
+
+	CloseButton.Text = ehWin7 and "" or "X"
+	imagem(CloseButton, "ImgX", "14971773599",
+		UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0))
+	btnMin.Text = ehWin7 and "" or "_"
+	imagem(btnMin, "ImgMin", "97267887051291",
+		UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0))
+	btnMax.Text = ehWin7 and "" or "□"
+	imagem(btnMax, "ImgMax", "97267887051291",
+		UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0))
+
+	imagem(TopBar, "ImgUser", "111180288389634",
+		UDim2.new(0, 22, 0, 22), UDim2.new(0, 6, 0, 3))
+	TitleLabel.Position = ehWin7 and UDim2.new(0, 34, 0, 0) or UDim2.new(0, 10, 0, 0)
+
+		-- barra de tarefas igual a do Windows 7
+	local barra = MainFrame:FindFirstChild("TaskbarWin7")
+	if not barra then
+		barra = Instance.new("Frame")
+		barra.Name = "TaskbarWin7"
+		barra.Size = UDim2.new(1, 0, 0, 30)
+		barra.Position = UDim2.new(0, 0, 1, -30)
+		barra.BackgroundColor3 = Color3.fromRGB(130, 185, 228)
+		barra.BackgroundTransparency = 0.25
+		barra.BorderSizePixel = 0
+		barra.ZIndex = 9
+		barra.Parent = MainFrame
+	end
+	barra.Visible = ehWin7
+
+	local ehFlipper = (name == "Flipper")
+
+	if ehFlipper then
+		local papelFlipper = BaixarImagem(
+			"https://brodan.biz/blog/content/images/2023/04/Screenshot-2023-04-25-at-12.01.22-AM.png",
+			"FlipperWallpaper.png")
+		local iconeFlipper = BaixarImagem(
+			"https://f-droid.org/repo/com.flipperdevices.app/en-US/icon_WRlZQ194fVI60sQXOqRsPE_FNp322gfxkCoiJQBHByM=.png",
+			"FlipperIcon.png")
+
+		-- carcaça branca, barra laranja
+		TopBar.BackgroundColor3 = Color3.fromRGB(255, 130, 0)
+		TopBar.BackgroundTransparency = 0
+		LeftSidebar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		LeftSidebar.BackgroundTransparency = 0.45
+
+		-- telinha LCD no meio
+		BodyFrame.BackgroundColor3 = Color3.fromRGB(205, 218, 195)
+		BodyFrame.BackgroundTransparency = 0.35
+		BodyFrame.Position = UDim2.new(0, 6, 0, 28)
+		BodyFrame.Size = UDim2.new(1, -12, 1, -58)
+
+		TitleLabel.Text = "> Flipper Hub_"
+		TitleLabel.Position = UDim2.new(0, 34, 0, 0)
+		CloseButton.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+		CloseButton.TextColor3 = Color3.fromRGB(255, 130, 0)
+
+		if iconeFlipper ~= "" then
+			FloatingLogo.Image = iconeFlipper
+			local imgTitulo = imagem(TopBar, "ImgFlipper", "0",
+				UDim2.new(0, 24, 0, 24), UDim2.new(0, 5, 0, 2))
+			imgTitulo.Image = iconeFlipper
+			imgTitulo.Visible = true
+		end
+
+		if papelFlipper ~= "" then
+			local papelF = imagem(MainFrame, "PapelFlipper", "0",
+				UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0))
+			papelF.Image = papelFlipper
+			papelF.ZIndex = 0
+			papelF.ImageTransparency = 0.1
+			papelF.Visible = true
+		end
+	else
+		TitleLabel.Text = "Custom Hub"
+		local imgTitulo = TopBar:FindFirstChild("ImgFlipper")
+		if imgTitulo then imgTitulo.Visible = false end
+		local papelF = MainFrame:FindFirstChild("PapelFlipper")
+		if papelF then papelF.Visible = false end
+	end
+
+	-- barra de status embaixo, igual o aparelhinho
+	local status = MainFrame:FindFirstChild("StatusFlipper")
+	if not status then
+		status = Instance.new("TextLabel")
+		status.Name = "StatusFlipper"
+		status.Size = UDim2.new(1, -12, 0, 22)
+		status.Position = UDim2.new(0, 6, 1, -26)
+		status.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+		status.TextColor3 = Color3.fromRGB(255, 130, 0)
+		status.Font = Enum.Font.Code
+		status.TextSize = 13
+		status.TextXAlignment = Enum.TextXAlignment.Left
+		status.ZIndex = 9
+		status.Parent = MainFrame
+	end
+	status.Text = "  [Flipper]  bat 100%  " .. os.date("%H:%M")
+	status.Visible = ehFlipper
+
+	imagem(barra, "ImgOrb", "91682892987633",
+		UDim2.new(0, 38, 0, 38), UDim2.new(0, 4, 0, -6))
+	imagem(barra, "ImgIE", "18542702964",
+		UDim2.new(0, 26, 0, 26), UDim2.new(0, 50, 0, 2))
+	imagem(barra, "ImgFolder", "697662074",
+		UDim2.new(0, 26, 0, 26), UDim2.new(0, 84, 0, 2))
+	imagem(barra, "ImgComputer", "124457708535175",
+		UDim2.new(0, 26, 0, 26), UDim2.new(0, 118, 0, 2))
+	imagem(barra, "ImgLixeira", "18668473818",
+		UDim2.new(0, 26, 0, 26), UDim2.new(0, 152, 0, 2))
 	if ActiveTab then SelectTab(ActiveTab) end
 	SaveSettings()
 end
@@ -2490,7 +2666,11 @@ local DONOS = {
 	[4364333800] = true,
 }
 local souDono = DONOS[LocalPlayer.UserId] == true
-
+local senhaDono = ""
+if souDono and type(readfile) == "function" then
+	local okS, conteudoS = pcall(readfile, "SMHubSenha.txt")
+	if okS and conteudoS then senhaDono = conteudoS:match("^%s*(.-)%s*$") or "" end
+end
 local scriptsTab = CreateNewTab("Scripts", "Scripts da comunidade")
 scriptsTab.IsPreset = true
 scriptsTab.TopMediaSection.Visible = true
@@ -2514,6 +2694,7 @@ local function Pedido(metodo, caminho, corpo)
 			["Authorization"] = "Bearer " .. SUPABASE_KEY,
 		    ["Content-Type"] = "application/json",
 			["Prefer"] = "return=representation",
+			["x-dono-senha"] = senhaDono,
 		},
 		Body = corpo,
 	})
@@ -2535,7 +2716,7 @@ end
 	-- tira o X antigo
 	local xAntigo = btn:FindFirstChild("DeleteBtnX")
 	if xAntigo then xAntigo:Destroy() end
-
+	if not souDono then return end
 	-- X novo, que apaga do banco
 	local x = Create("TextButton", {
 		Name = "DeleteBtnX",
@@ -2572,7 +2753,7 @@ end
 
 		x.Text = "..."
 		task.spawn(function()
-						local caminho = "/rest/v1/scripts?nome=eq." .. HttpService:UrlEncode(nome)
+						local caminho = id and ("/rest/v1/scripts?id=eq." .. tostring(id)) or ("/rest/v1/scripts?nome=eq." .. HttpService:UrlEncode(nome))
 			local r = Pedido("DELETE", caminho)
 			local apagou = r and (r.StatusCode == 200 or r.StatusCode == 204) and r.Body and r.Body ~= "" and r.Body ~= "[]"
 			if apagou then
@@ -2702,6 +2883,32 @@ addBtn.MouseButton1Click:Connect(function()
 		addBtn.Text = "+ Adicionar pra todo mundo"
 	end)
 end)
+
+if souDono then
+	local senhaBox = Create("TextBox", {
+		Size = UDim2.new(1, 0, 0, 34),
+		BackgroundColor3 = THEME.Background,
+		PlaceholderText = senhaDono ~= "" and "Senha do dono salva. Digita pra trocar" or "Senha do dono (so voce ve isso)",
+		Text = "",
+		TextColor3 = THEME.TextPrimary,
+		Font = THEME.FontMain,
+		TextSize = 14,
+		ClearTextOnFocus = false,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		LayoutOrder = 1,
+		Parent = scriptsTab.TopMediaSection,
+	})
+	AddBorder(senhaBox, THEME.Border, 1)
+	senhaBox.FocusLost:Connect(function()
+		local digitada = senhaBox.Text:match("^%s*(.-)%s*$")
+		senhaBox.Text = ""
+		if digitada == "" then return end
+		senhaDono = digitada
+		if writefile then pcall(writefile, "SMHubSenha.txt", senhaDono) end
+		senhaBox.PlaceholderText = "Senha do dono salva. Digita pra trocar"
+		Notify("Senha salva nesse aparelho.", THEME.AccentSuccess)
+	end)
+end
 
 task.spawn(CarregarScripts)
 
