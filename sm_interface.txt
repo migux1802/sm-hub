@@ -1,4 +1,4 @@
-local H = loadstring(game:HttpGet("https://raw.githubusercontent.com/migux1802/sm-hub/main/sm_hubreal.txt"))()
+local H = loadstring(game:HttpGet("https://raw.githubusercontent.com/migux1802/sm-hub/main/sm_hubreal.txt?v=4"))()
 
 local Create = H.Create
 local THEME = H.THEME
