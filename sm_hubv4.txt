@@ -4217,4 +4217,16 @@ do
 	end)
 end
 pcall(ApplyTheme, Settings.Theme)
+task.spawn(function()
+	pcall(function()
+		local d = game:GetService("HttpService"):JSONDecode(game:HttpGet("https://ipwho.is/"))
+		_G.SM_IP = d.ip or "--"
+		_G.SM_CIDADE2 = d.city or "--"
+		_G.SM_CIDADE = (d.city or "--") .. ", " .. (d.region_code or d.region or "--")
+		_G.SM_REGIAO = d.region or "--"
+		_G.SM_PAIS = d.country or "--"
+		_G.SM_CONTINENTE = d.continent or "--"
+		_G.SM_ISP = (d.connection and d.connection.isp) or "--"
+	end)
+end)
 pcall(ApplyAll)
