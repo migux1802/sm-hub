@@ -2000,8 +2000,7 @@ if type(isfile) == "function" and type(readfile) == "function" then
 		for k, v in pairs(data) do Settings[k] = v end
 	end
 end
-if Settings.Theme ~= "Vermelho" and Settings.Theme ~= "Branco" and Settings.Theme ~= "Windows 7" and Settings.Theme ~= "Flipper" and Settings.Theme ~= "BIOS" then Settings.Theme = "BIOS" end
-local _settingsTicket = 0
+if Settings.Theme ~= "Vermelho" and Settings.Theme ~= "Branco" and Settings.Theme ~= "Windows 7" and Settings.Theme ~= "Flipper" and Settings.Theme ~= "BIOS" and Settings.Theme ~= "Dossier" then Settings.Theme = "BIOS" endlocal _settingsTicket = 0
 local function SaveSettings()
 	_settingsTicket += 1
 	local ticket = _settingsTicket
@@ -2221,8 +2220,7 @@ end
 
 local themeRow = Row(122)
 RowLabel(themeRow, "Tema")
-local themeNames = {"Vermelho","Branco","Windows 7","Flipper","BIOS"}
-for i, name in ipairs(themeNames) do
+	local themeNames = {"Vermelho","Branco","Windows 7","Flipper","BIOS","Dossier"}for i, name in ipairs(themeNames) do
 	local col = (i - 1) % 4
 	local line = math.floor((i - 1) / 4)
 	local btn = Create("TextButton", {
